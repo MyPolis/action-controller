@@ -1,14 +1,13 @@
-import {Controller, register, target, targets} from "../dist";
+import {customElement} from "lit/decorators.js";
+import {Controller, target} from "../dist";
 
-@register
+@customElement("hello-world")
 export class HelloWorld extends Controller {
 	@target target!: HTMLDivElement;
-	@targets many!: HTMLDivElement[];
 
 	connectedCallback() {
 		super.connectedCallback();
 		console.log("HelloWorld connected.", this.target?.outerHTML);
-		console.log(this.many);
 	}
 
 	updated() {
