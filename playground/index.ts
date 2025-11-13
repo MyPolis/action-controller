@@ -1,12 +1,14 @@
-import {Controller, register, target} from "../dist";
+import {Controller, register, target, targets} from "../dist";
 
 @register
 export class HelloWorld extends Controller {
 	@target target!: HTMLDivElement;
+	@targets many!: HTMLDivElement[];
 
 	connectedCallback() {
 		super.connectedCallback();
 		console.log("HelloWorld connected.", this.target?.outerHTML);
+		console.log(this.many);
 	}
 
 	updated() {

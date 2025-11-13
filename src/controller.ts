@@ -110,8 +110,9 @@ export class Controller extends LitElement {
 
 			let hasChanged = false;
 			if (Array.isArray(nextElement)) {
-				const currentElements = (current || []) as Element[];
+				const currentElements = current as Element[] | undefined;
 				if (
+					!currentElements ||
 					currentElements.length !== nextElement.length ||
 					nextElement.some((el) => !currentElements.includes(el))
 				) {

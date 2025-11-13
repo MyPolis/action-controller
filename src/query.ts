@@ -1,4 +1,4 @@
-export type Target<T extends Element = Element> = {propertyKey: string; query: T | T[]};
+export type Target<T extends Element = Element> = {propertyKey: string; query: T[] | T | undefined};
 
 export function findElements<T extends Element>(controller: HTMLElement, query: string): T[] {
 	const tag = controller.tagName.toLowerCase();
