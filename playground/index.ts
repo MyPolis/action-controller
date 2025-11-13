@@ -1,4 +1,4 @@
-import {Controller, register, target} from "../src";
+import {Controller, register, target} from "../dist";
 
 @register
 export class HelloWorld extends Controller {
