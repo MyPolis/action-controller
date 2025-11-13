@@ -8,7 +8,10 @@
 	</head>
 	<body>
 		<hello-world>
-			<div data-target="hello-world.test"></div>
+			<button data-action="click->hello-world#toggle">Toggle Dynamic Target</button>
+			<div id="dynamic-target-container">
+				<div data-target="hello-world.target">Initial Dynamic Target</div>
+			</div>
 		</hello-world>
 	</body>
 </html>

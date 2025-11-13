@@ -1,22 +1,22 @@
-import {LitElement, html} from "lit";
-import {findElements} from "./query";
+import {html, LitElement} from "lit";
+import {parseActions, type Action} from "./action";
 import {parseAttributes} from "./attributes";
+import {findElements, Target, targetKey} from "./query";
 
-export type Action = {
-	type: string;
-	controller: string;
-	method: string;
-};
+type Handler = {event: string; handler: (e: Event) => void};
 
 export class Controller extends LitElement {
-	#handlers = new WeakMap<Element, ((e: Event) => void)[]>();
+	#handlers = new Map<Element, Handler[]>();
 	#observer: MutationObserver;
+
+	[targetKey]?: Target[];
 
 	constructor() {
 		super();
 		this.#observer = new MutationObserver(() => {
 			this.#cleanupActions(); // Clean up existing listeners
 			this.#listenActions(); // Add new listeners
+			this.#updateQueries(); // Refresh the queries
 		});
 	}
 
@@ -24,6 +24,7 @@ export class Controller extends LitElement {
 		super.connectedCallback();
 
 		// Initial setup
+		this.#updateQueries();
 		this.#listenActions();
 
 		// Start observing changes
@@ -31,7 +32,7 @@ export class Controller extends LitElement {
 			childList: true,
 			subtree: true,
 			attributes: true,
-			attributeFilter: ["data-action", "data-query", "data-target", "data-trigger"]
+			attributeFilter: ["data-action", "data-target"]
 		});
 	}
 
@@ -60,52 +61,6 @@ export class Controller extends LitElement {
 		return parseAttributes<T>(target);
 	}
 
-	#parseActions(actionString: string): Action[] {
-		if (!actionString) return [];
-
-		return actionString
-			.trim()
-			.split(/\s+/) // Split multiple actions defined in the string
-			.map((action) => {
-				// 1. Find the method separator first
-				const hashIndex = action.indexOf("#");
-				let eventAndControllerPart: string;
-				let method: string;
-
-				if (hashIndex === -1) {
-					// No '#' found, method defaults to 'handleEvent'
-					eventAndControllerPart = action;
-					method = "handleEvent";
-				} else {
-					eventAndControllerPart = action.substring(0, hashIndex);
-					method = action.substring(hashIndex + 1) || "handleEvent";
-				}
-
-				// 2. Find the LAST colon in the remaining part to separate event type from controller
-				const lastColonIndex = eventAndControllerPart.lastIndexOf(":");
-
-				// Check if a colon exists and separates non-empty parts
-				if (lastColonIndex <= 0 || lastColonIndex === eventAndControllerPart.length - 1) {
-					console.warn(
-						`[Controller] Invalid action format: Could not determine event and controller in "${action}". Skipping.`
-					);
-					return null; // Invalid format
-				}
-
-				const eventType = eventAndControllerPart.substring(0, lastColonIndex);
-				const controller = eventAndControllerPart.substring(lastColonIndex + 1);
-
-				// Final validation
-				if (!eventType || !controller || !method) {
-					console.warn(`[Controller] Invalid action format: Empty parts detected in "${action}". Skipping.`);
-					return null;
-				}
-
-				return {type: eventType, controller, method};
-			})
-			.filter((action): action is Action => action !== null);
-	}
-
 	#handleAction(event: Event, element: Element, action: Action) {
 		// look for the nearest controller matching the action's controller name
 		const controller = element.closest<HTMLElement>(action.controller);
@@ -126,18 +81,16 @@ export class Controller extends LitElement {
 
 	#listenActions() {
 		findElements<HTMLElement>(this, "[data-action]").forEach((element) => {
-			const actionString = element.dataset.action;
-			if (!actionString) return;
+			const str = element.dataset.action;
+			if (!str) return;
 
-			const handlers: ((e: Event) => void)[] = [];
+			const handlers: Handler[] = [];
 
-			for (const action of this.#parseActions(actionString)) {
+			for (const action of parseActions(str)) {
 				if (action.controller !== this.tagName.toLowerCase()) continue;
-
 				const handler = (event: Event) => this.#handleAction(event, element, action);
-
-				element.addEventListener(action.type, handler);
-				handlers.push(handler);
+				element.addEventListener(action.event, handler);
+				handlers.push({event: action.event, handler});
 			}
 
 			if (handlers.length) {
@@ -146,21 +99,48 @@ export class Controller extends LitElement {
 		});
 	}
 
-	#cleanupActions() {
-		findElements<HTMLElement>(this, "[data-action]").forEach((element) => {
-			const handlers = this.#handlers.get(element);
-			if (!handlers) return;
+	#updateQueries() {
+		if (!this[targetKey] || this[targetKey].length === 0) return;
 
-			const actionString = element.dataset.action;
-			if (!actionString) return;
+		let needsUpdate = false;
+		for (const target of this[targetKey]) {
+			const propertyKey = target.propertyKey;
+			const nextElement = target.query;
+			const current = (this as any)[propertyKey];
 
-			for (const action of this.#parseActions(actionString)) {
-				handlers.forEach((handler) => {
-					element.removeEventListener(action.type, handler);
-				});
+			let hasChanged = false;
+			if (Array.isArray(nextElement)) {
+				const currentElements = (current || []) as Element[];
+				if (
+					currentElements.length !== nextElement.length ||
+					nextElement.some((el) => !currentElements.includes(el))
+				) {
+					hasChanged = true;
+				}
+			} else {
+				if (current !== nextElement) {
+					hasChanged = true;
+				}
 			}
-		});
 
-		this.#handlers = new WeakMap(); // Reset handlers map
+			if (hasChanged) {
+				(this as any)[propertyKey] = nextElement;
+				needsUpdate = true;
+			}
+		}
+
+		if (needsUpdate) {
+			this.requestUpdate();
+		}
+	}
+
+	#cleanupActions() {
+		for (const [element, handlers] of this.#handlers.entries()) {
+			for (const {event, handler} of handlers) {
+				element.removeEventListener(event, handler);
+			}
+		}
+
+		this.#handlers.clear();
 	}
 }

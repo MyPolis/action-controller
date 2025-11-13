@@ -1,3 +1,5 @@
+export type Target<T extends Element = Element> = {propertyKey: string; query: T | T[]};
+
 export function findElements<T extends Element>(controller: HTMLElement, query: string): T[] {
 	const tag = controller.tagName.toLowerCase();
 	const elements: T[] = [];
@@ -25,46 +27,40 @@ export function findElements<T extends Element>(controller: HTMLElement, query: 
 	return elements;
 }
 
-/**
- * Decorator to find a single element with data-target.
- * @example @target myTarget;
- */
-export function target(_value: undefined, context: ClassFieldDecoratorContext) {
-	const propertyKey = context.name as string;
+export const targetKey = Symbol("targets");
 
+export function target(_value: undefined, context: ClassFieldDecoratorContext & {name: string}) {
+	const propertyKey = context.name;
 	context.addInitializer(function () {
-		const instance = this as HTMLElement;
-
-		Object.defineProperty(instance, propertyKey, {
-			get: function (this: HTMLElement) {
-				const controller = this.tagName.toLowerCase();
+		const instance = this as HTMLElement & {[targetKey]?: Target[]};
+		if (!instance[targetKey]) {
+			instance[targetKey] = [];
+		}
+		instance[targetKey].push({
+			propertyKey,
+			get query() {
+				const controller = instance.tagName.toLowerCase();
 				const query = `[data-target~="${controller}.${propertyKey}"]`;
-				return findElements(this, query)?.[0];
-			},
-			enumerable: true,
-			configurable: true
+				return findElements(instance, query)?.[0];
+			}
 		});
 	});
 }
 
-/**
- * Decorator to find all elements with data-target.
- * @example @targets myTargets;
- */
-export function targets(_value: undefined, context: ClassFieldDecoratorContext) {
-	const propertyKey = context.name as string;
-
+export function targets(_value: undefined, context: ClassFieldDecoratorContext & {name: string}) {
+	const propertyKey = context.name;
 	context.addInitializer(function () {
-		const instance = this as HTMLElement;
-
-		Object.defineProperty(instance, propertyKey, {
-			get: function (this: HTMLElement) {
-				const controller = this.tagName.toLowerCase();
+		const instance = this as HTMLElement & {[targetKey]?: Target[]};
+		if (!instance[targetKey]) {
+			instance[targetKey] = [];
+		}
+		instance[targetKey].push({
+			propertyKey,
+			get query() {
+				const controller = instance.tagName.toLowerCase();
 				const query = `[data-target~="${controller}.${propertyKey}"]`;
-				return findElements(this, query);
-			},
-			enumerable: true,
-			configurable: true
+				return findElements(instance, query);
+			}
 		});
 	});
 }

@@ -20,8 +20,9 @@
 	"author": "Guilherme Rosado <guilherme.rosado@mypolis.eu>",
 	"license": "MIT",
 	"scripts": {
-		"build": "tsc -p tsconfig.json",
 		"dev": "vite ./playground",
+		"test": "wtr ./src/**/*.test.ts --node-resolve",
+		"build": "tsc -p tsconfig.json",
 		"prepublishOnly": "pnpm run build"
 	},
 	"peerDependencies": {
