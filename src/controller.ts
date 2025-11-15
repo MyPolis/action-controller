@@ -37,28 +37,16 @@ export class Controller extends LitElement {
 	}
 
 	disconnectedCallback() {
-		super.disconnectedCallback();
 		// Clean up existing listeners
 		this.#cleanupActions();
 		// Stop observing
 		this.#observer.disconnect();
+		// Free the custom element
+		super.disconnectedCallback();
 	}
 
 	render() {
 		return html`<slot />`;
-	}
-
-	eventDetail<T extends Record<string, any>>(event: CustomEvent<T> | Event): Partial<T> {
-		// handle customevent
-		if (event instanceof CustomEvent && event.detail) {
-			return event.detail;
-		}
-
-		// handle data attributes
-		const target = event.target as HTMLElement;
-		if (!target) return {};
-
-		return parseAttributes<T>(target);
 	}
 
 	#handleAction(event: Event, element: Element, action: Action) {
