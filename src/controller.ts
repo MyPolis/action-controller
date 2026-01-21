@@ -1,9 +1,12 @@
 import {html, LitElement} from "lit";
 import {parseActions, type Action} from "./action";
-import {parseAttributes} from "./attributes";
 import {findElements, Target, targetKey} from "./query";
 
-type Handler = {event: string; handler: (e: Event) => void};
+type Handler = {
+	event: string;
+	handler: (e: Event) => void;
+	target?: EventTarget;
+};
 
 export class Controller extends LitElement {
 	#handlers = new Map<Element, Handler[]>();
@@ -76,15 +79,41 @@ export class Controller extends LitElement {
 
 			for (const action of parseActions(str)) {
 				if (action.controller !== this.tagName.toLowerCase()) continue;
+
 				const handler = (event: Event) => this.#handleAction(event, element, action);
-				element.addEventListener(action.event, handler);
-				handlers.push({event: action.event, handler});
+
+				let targetNode: EventTarget = element;
+				let eventName = action.event;
+
+				if (action.event.endsWith("@window")) {
+					eventName = action.event.replace("@window", "");
+					targetNode = window;
+				} else if (action.event.endsWith("@document")) {
+					eventName = action.event.replace("@document", "");
+					targetNode = document;
+				}
+
+				targetNode.addEventListener(eventName, handler);
+
+				handlers.push({event: eventName, handler, target: targetNode});
 			}
 
 			if (handlers.length) {
 				this.#handlers.set(element, handlers);
 			}
 		});
+	}
+
+	#cleanupActions() {
+		for (const [element, handlers] of this.#handlers.entries()) {
+			for (const {event, handler, target} of handlers) {
+				// Use the stored target (window/document), or default to the element
+				const targetNode = target || element;
+				targetNode.removeEventListener(event, handler);
+			}
+		}
+
+		this.#handlers.clear();
 	}
 
 	#updateQueries() {
@@ -121,15 +150,5 @@ export class Controller extends LitElement {
 		if (needsUpdate) {
 			this.requestUpdate();
 		}
-	}
-
-	#cleanupActions() {
-		for (const [element, handlers] of this.#handlers.entries()) {
-			for (const {event, handler} of handlers) {
-				element.removeEventListener(event, handler);
-			}
-		}
-
-		this.#handlers.clear();
 	}
 }
